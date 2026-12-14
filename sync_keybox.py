@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # GitHub Actions: 自动在 GitHub 上找可用的 RKP keybox.xml，校验后更新本仓库 keybox-auto.xml + keyboxes.txt
-import os, re, json, base64, urllib.request, urllib.error, urllib.parse, datetime, sys, hashlib, glob, subprocess, time
+import os, re, json, base64, urllib.request, urllib.error, urllib.parse, datetime, sys, hashlib, glob, subprocess, time, io, zipfile
 
 TOKEN = os.environ.get('GH_TOKEN', '')
 UA = 'xm-keys-auto'
@@ -175,56 +175,48 @@ def validate(xml, revoked, now, min_valid_days=3):
     return {'manufacturer': manufacturer, 'expiry': best_expiry}
 
 
-def search_candidates():
-    qs = ['AndroidAttestation path:keybox.xml']
-    urls = []; seen = set()
-    for q in qs:
-        j = None
-        for attempt in range(4):
+RELEASE_REPOS = ['AHMED2111X/falcon_integrity_fix']
+
+
+def release_xmls():
+    out = []
+    for repo in RELEASE_REPOS:
+        try:
+            j = json.loads(http('https://api.github.com/repos/%s/releases/latest' % repo))
+        except Exception as e:
+            print('release fetch failed', repo, e); continue
+        tag = j.get('tag_name')
+        for a in j.get('assets', []) or []:
+            if not a['name'].lower().endswith('.zip'):
+                continue
             try:
-                data = http('https://api.github.com/search/code?q=' + urllib.parse.quote(q) + '&per_page=50')
-                j = json.loads(data)
-                break
-            except urllib.error.HTTPError as e:
-                print('search HTTP', e.code, 'attempt', attempt, q)
-                if e.code in (403, 429):
-                    time.sleep(20); continue
-                break
+                data = http(a['browser_download_url'], raw=True)
+                z = zipfile.ZipFile(io.BytesIO(data))
+                got = False
+                for n in z.namelist():
+                    if n.lower().endswith('keybox.xml'):
+                        out.append((repo + ' ' + str(tag) + ' ' + n, z.read(n).decode('utf-8', 'ignore')))
+                        got = True
+                print('release', repo, tag, a['name'], 'keybox' if got else 'no keybox')
             except Exception as e:
-                print('search err', e); break
-        if not j:
-            continue
-        items = j.get('items', []) or []
-        print('search', q, 'hits', len(items))
-        for it in items:
-            u = it['url']
-            if u in seen: continue
-            seen.add(u); urls.append(u)
-    return urls
+                print('release zip err', repo, e)
+    return out
 
 
 def main():
     now = datetime.datetime.now(datetime.timezone.utc)
     revoked = revoked_set()
-    try:
-        urls = search_candidates()
-    except Exception as e:
-        print('code search failed:', e)
-        return 0
     found = {}
-    for u in urls:
-        try:
-            xml = http(u, raw=True).decode('utf-8', 'ignore')
-            if len(xml) > 200000:
-                continue
-            info = validate(xml, revoked, now)
-            if not info:
-                continue
-            h = hashlib.sha256(xml.encode('utf-8')).hexdigest()
-            if h not in found:
-                found[h] = {'xml': xml, **info}
-        except Exception:
+    for name, xml in release_xmls():
+        if len(xml) > 200000:
             continue
+        info = validate(xml, revoked, now)
+        print('candidate', name, '->', info)
+        if not info:
+            continue
+        h = hashlib.sha256(xml.encode('utf-8')).hexdigest()
+        if h not in found:
+            found[h] = {'xml': xml, **info}
     vals = sorted(found.values(), key=lambda x: x['expiry'], reverse=True)
     chosen = []; seen_mfr = set()
     for v in vals:
