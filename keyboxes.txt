@@ -1,3 +1,6 @@
 # name|path
-RKP Xiaomi|keybox-xiaomi.xml
-自动 RKP Xiaomi 1|keybox-auto.xml
+自动 RKP OnePlus 1|keybox-auto.xml
+自动 RKP Xiaomi 2|keybox-auto-2.xml
+自动 RKP Xiaomi 3|keybox-auto-3.xml
+自动 RKP Xiaomi 4|keybox-auto-4.xml
+自动 RKP Xiaomi 5|keybox-auto-5.xml
