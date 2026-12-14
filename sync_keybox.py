@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # GitHub Actions: 自动在 GitHub 上找可用的 RKP keybox.xml，校验后更新本仓库 keybox-auto.xml + keyboxes.txt
-import os, re, json, base64, urllib.request, urllib.parse, datetime, sys
+import os, re, json, base64, urllib.request, urllib.parse, datetime, sys, hashlib, glob
 
 TOKEN = os.environ.get('GH_TOKEN', '')
 UA = 'xm-keys-auto'
@@ -176,21 +176,34 @@ def validate(xml, revoked, now, min_valid_days=3):
 
 
 def search_candidates():
-    q = urllib.parse.quote('AndroidAttestation filename:keybox.xml')
-    data = http('https://api.github.com/search/code?q=' + q + '&per_page=50')
-    j = json.loads(data)
-    return [it['url'] for it in j.get('items', [])]
+    qs = ['AndroidAttestation filename:keybox.xml',
+          'AndroidAttestation filename:keybox',
+          '"AndroidAttestation" filename:keybox.xml']
+    urls = []
+    for q in qs:
+        try:
+            data = http('https://api.github.com/search/code?q=' + urllib.parse.quote(q) + '&per_page=30')
+            j = json.loads(data)
+            for it in j.get('items', []):
+                urls.append(it['url'])
+        except Exception as e:
+            print('search failed:', q, e)
+    seen = set(); res = []
+    for u in urls:
+        if u in seen: continue
+        seen.add(u); res.append(u)
+    return res
 
 
 def main():
     now = datetime.datetime.now(datetime.timezone.utc)
     revoked = revoked_set()
-    best = None
     try:
         urls = search_candidates()
     except Exception as e:
         print('code search failed:', e)
         return 0
+    found = {}
     for u in urls:
         try:
             xml = http(u, raw=True).decode('utf-8', 'ignore')
@@ -199,28 +212,33 @@ def main():
             info = validate(xml, revoked, now)
             if not info:
                 continue
-            if best is None or info['expiry'] > best['expiry']:
-                best = {'xml': xml, **info}
+            h = hashlib.sha256(xml.encode('utf-8')).hexdigest()
+            if h not in found:
+                found[h] = {'xml': xml, **info}
         except Exception:
             continue
-    if not best:
-        print('no valid RKP keybox found')
-        if os.path.exists('keyboxes.txt'):
-            ls=[l for l in open('keyboxes.txt',encoding='utf-8',errors='ignore').read().splitlines() if l and not l.endswith('|keybox-auto.xml')]
-            open('keyboxes.txt','w',encoding='utf-8').write('\n'.join(ls)+'\n')
-        return 0
-    cur = None
-    if os.path.exists('keybox-auto.xml'):
-        cur = open('keybox-auto.xml', 'r', encoding='utf-8', errors='ignore').read()
-    if cur != best['xml']:
-        open('keybox-auto.xml', 'w', encoding='utf-8').write(best['xml'])
-        print('updated keybox-auto.xml', best['manufacturer'], best['expiry'].date())
+    vals = sorted(found.values(), key=lambda x: x['expiry'], reverse=True)
+    chosen = []; seen_mfr = set()
+    for v in vals:
+        m = v['manufacturer'].strip().lower()
+        if m in seen_mfr:
+            continue
+        seen_mfr.add(m); chosen.append(v)
+    chosen = chosen[:5]
+    for fn in glob.glob('keybox-auto*.xml'):
+        os.remove(fn)
     lines = []
     if os.path.exists('keyboxes.txt'):
         for l in open('keyboxes.txt', 'r', encoding='utf-8', errors='ignore').read().splitlines():
-            if '|' in l and not l.startswith('#') and not l.endswith('|keybox-auto.xml'):
+            if '|' in l and not l.startswith('#') and '|keybox-auto' not in l:
                 lines.append(l)
-    lines.append(f"自动 RKP {best['manufacturer']}|keybox-auto.xml")
+    for i, v in enumerate(chosen, 1):
+        fn = 'keybox-auto-%d.xml' % i
+        open(fn, 'w', encoding='utf-8').write(v['xml'])
+        lines.append('自动 RKP %s %d|%s' % (v['manufacturer'], i, fn))
+        print('kept', fn, v['manufacturer'], v['expiry'].date())
+    if not chosen:
+        print('no valid RKP keybox found')
     open('keyboxes.txt', 'w', encoding='utf-8').write('# name|path\n' + '\n'.join(lines) + '\n')
     print('keyboxes.txt updated')
     return 0
