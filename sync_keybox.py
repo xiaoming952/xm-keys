@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # GitHub Actions: 自动在 GitHub 上找可用的 RKP keybox.xml，校验后更新本仓库 keybox-auto.xml + keyboxes.txt
-import os, re, json, base64, urllib.request, urllib.parse, datetime, sys, hashlib, glob, subprocess
+import os, re, json, base64, urllib.request, urllib.error, urllib.parse, datetime, sys, hashlib, glob, subprocess, time
 
 TOKEN = os.environ.get('GH_TOKEN', '')
 UA = 'xm-keys-auto'
@@ -176,23 +176,31 @@ def validate(xml, revoked, now, min_valid_days=3):
 
 
 def search_candidates():
-    qs = ['AndroidAttestation filename:keybox.xml',
-          'AndroidAttestation filename:keybox',
-          '"AndroidAttestation" filename:keybox.xml']
-    urls = []
+    qs = ['AndroidAttestation filename:keybox.xml']
+    urls = []; seen = set()
     for q in qs:
-        try:
-            data = http('https://api.github.com/search/code?q=' + urllib.parse.quote(q) + '&per_page=30')
-            j = json.loads(data)
-            for it in j.get('items', []):
-                urls.append(it['url'])
-        except Exception as e:
-            print('search failed:', q, e)
-    seen = set(); res = []
-    for u in urls:
-        if u in seen: continue
-        seen.add(u); res.append(u)
-    return res
+        j = None
+        for attempt in range(4):
+            try:
+                data = http('https://api.github.com/search/code?q=' + urllib.parse.quote(q) + '&per_page=50')
+                j = json.loads(data)
+                break
+            except urllib.error.HTTPError as e:
+                print('search HTTP', e.code, 'attempt', attempt, q)
+                if e.code in (403, 429):
+                    time.sleep(20); continue
+                break
+            except Exception as e:
+                print('search err', e); break
+        if not j:
+            continue
+        items = j.get('items', []) or []
+        print('search', q, 'hits', len(items))
+        for it in items:
+            u = it['url']
+            if u in seen: continue
+            seen.add(u); urls.append(u)
+    return urls
 
 
 def main():
