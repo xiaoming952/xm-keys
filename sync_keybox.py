@@ -296,11 +296,11 @@ def main():
         for k, v in enumerate(chosen, 1):
             fn = 'keybox-auto.xml' if k == 1 else 'keybox-auto-%d.xml' % k
             open(fn, 'w', encoding='utf-8').write(v['xml'])
-            lines.append('自动 RKP %s %d|%s' % (v['manufacturer'], k, fn))
+            lines.append('自动 RKP %s %d|%s|%s|%s' % (v['manufacturer'], k, fn, v['manufacturer'], v['expiry'].strftime('%Y-%m-%dT%H:%M:%SZ')))
             print('kept', fn, v['manufacturer'], v['expiry'].date())
     else:
         print('no valid RKP keybox found')
-    open('keyboxes.txt', 'w', encoding='utf-8').write('# name|path\n' + '\n'.join(lines) + '\n')
+    open('keyboxes.txt', 'w', encoding='utf-8').write('# name|path|manufacturer|expiry\n' + '\n'.join(lines) + '\n')
     print('keyboxes.txt updated')
     subprocess.run(['git', 'add', '-A'])
     d = subprocess.run(['git', 'diff', '--cached', '--quiet'])
