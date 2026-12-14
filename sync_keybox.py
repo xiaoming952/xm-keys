@@ -170,9 +170,9 @@ def validate(xml, revoked, now, min_valid_days=3):
         valid = True
         if best_expiry is None or hi > best_expiry:
             best_expiry = hi
-    if not valid:
+    if not valid or not manufacturer:
         return None
-    return {'manufacturer': manufacturer or 'Unknown', 'expiry': best_expiry}
+    return {'manufacturer': manufacturer, 'expiry': best_expiry}
 
 
 def search_candidates():
@@ -204,7 +204,10 @@ def main():
         except Exception:
             continue
     if not best:
-        print('no valid keybox found')
+        print('no valid RKP keybox found')
+        if os.path.exists('keyboxes.txt'):
+            ls=[l for l in open('keyboxes.txt',encoding='utf-8',errors='ignore').read().splitlines() if l and not l.endswith('|keybox-auto.xml')]
+            open('keyboxes.txt','w',encoding='utf-8').write('\n'.join(ls)+'\n')
         return 0
     cur = None
     if os.path.exists('keybox-auto.xml'):
