@@ -273,7 +273,11 @@ def main():
         print('candidate', name, '->', info)
         if not info:
             continue
-        h = hashlib.sha256(xml.encode('utf-8')).hexdigest()
+        cs = re.findall(r'-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----', xml, re.S)
+        hr = hashlib.sha256()
+        for c in cs:
+            hr.update(base64.b64decode(''.join(c.split())))
+        h = hr.hexdigest()
         if h not in found:
             found[h] = {'xml': xml, **info}
     vals = sorted(found.values(), key=lambda x: x['expiry'], reverse=True)
