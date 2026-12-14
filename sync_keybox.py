@@ -203,11 +203,70 @@ def release_xmls():
     return out
 
 
+SPECTRE_SHUFFLED = b"1dgWnocayqxU3r6vA5lCIPYfHmkV08b4tz+KMsp2NQ9LRXihODwSj7BEFJ/ZuGTe"
+SPECTRE_STD = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+_SPECTRE_TAB = {s: t for s, t in zip(SPECTRE_SHUFFLED, SPECTRE_STD)}
+
+
+def decode_spectre(data):
+    out = bytearray()
+    for b in data:
+        if chr(b).isspace():
+            continue
+        out.append(_SPECTRE_TAB.get(b, b))
+    return base64.b64decode(bytes(out))
+
+
+def mirror_xmls():
+    out = []
+    base = 'https://rawbin.dpejoh.com'
+    try:
+        cat = json.loads(http(base + '/catalog'))
+    except Exception as e:
+        print('mirror catalog err', e); return out
+    for e in cat.get('entries', []) or []:
+        if e.get('revoked'):
+            continue
+        src = str(e.get('source') or ''); ver = str(e.get('version') or '')
+        if not src or not ver:
+            continue
+        try:
+            data = http(base + '/key/' + src + '/' + ver, raw=True)
+            xml = decode_spectre(data).decode('utf-8', 'ignore')
+            out.append(('mirror ' + src + '/' + ver, xml))
+        except Exception:
+            continue
+    return out
+
+
+def k1026_xmls():
+    out = []
+    host = 'https://hq1026.top'
+    cn = '傻逼，都说了没有后门你还不信。'.encode('utf-8').decode('latin-1')
+    hdr = {'User-Agent': 'ts32/4.0.7', 'X-Ts32-Token': '21ae6e8330fc0d28825fda54625b0f8e', 'X-1026': cn}
+    try:
+        raw = urllib.request.urlopen(urllib.request.Request(host + '/cobalt/v1/keyboxes', headers=hdr), timeout=30).read()
+        text = raw.decode('utf-8', 'ignore')
+    except Exception as e:
+        print('1026 list err', e); return out
+    for line in text.splitlines():
+        parts = line.split('|')
+        if len(parts) < 4 or not parts[0].isdigit():
+            continue
+        try:
+            xml = urllib.request.urlopen(urllib.request.Request(parts[2], headers=hdr), timeout=30).read().decode('utf-8', 'ignore')
+            out.append(('1026 ' + parts[1], xml))
+        except Exception:
+            continue
+    return out
+
+
 def main():
     now = datetime.datetime.now(datetime.timezone.utc)
     revoked = revoked_set()
     found = {}
-    for name, xml in release_xmls():
+    candidates = release_xmls() + mirror_xmls() + k1026_xmls()
+    for name, xml in candidates:
         if len(xml) > 200000:
             continue
         info = validate(xml, revoked, now)
@@ -224,12 +283,13 @@ def main():
         if m in seen_mfr:
             continue
         seen_mfr.add(m); chosen.append(v)
+    for v in vals:
+        if len(chosen) >= 5:
+            break
+        if v not in chosen:
+            chosen.append(v)
     chosen = chosen[:5]
     lines = []
-    if os.path.exists('keyboxes.txt'):
-        for l in open('keyboxes.txt', 'r', encoding='utf-8', errors='ignore').read().splitlines():
-            if '|' in l and not l.startswith('#') and '|keybox-auto' not in l:
-                lines.append(l)
     if chosen:
         for fn in glob.glob('keybox-auto*.xml'):
             os.remove(fn)
