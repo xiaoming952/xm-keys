@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+# GitHub Actions: 自动在 GitHub 上找可用的 RKP keybox.xml，校验后更新本仓库 keybox-auto.xml + keyboxes.txt
+import os, re, json, base64, urllib.request, urllib.parse, datetime, sys
+
+TOKEN = os.environ.get('GH_TOKEN', '')
+UA = 'xm-keys-auto'
+OID30 = bytes.fromhex('2b06010401d67902011e')
+STATUS_URL = 'https://android.googleapis.com/attestation/status'
+
+
+def http(url, raw=False, timeout=40):
+    h = {'User-Agent': UA}
+    if TOKEN:
+        h['Authorization'] = 'Bearer ' + TOKEN
+    h['Accept'] = 'application/vnd.github.raw' if raw else 'application/vnd.github+json'
+    req = urllib.request.Request(url, headers=h)
+    return urllib.request.urlopen(req, timeout=timeout).read()
+
+
+def der_kids(b, s, e):
+    out, p = [], s
+    while p + 2 <= e:
+        tag, l, h = b[p], b[p + 1], 2
+        if l & 0x80:
+            n = l & 0x7f
+            l = 0
+            for i in range(n):
+                l = (l << 8) | b[p + 2 + i]
+            h = 2 + n
+        out.append((tag, p + h, p + h + l))
+        p = p + h + l
+    return out
+
+
+def parse_time(b, node):
+    tag, s, e = node
+    t = b[s:e].decode('ascii', 'ignore')
+    if tag == 0x17:  # UTCTime YYMMDDHHMMSSZ
+        y = int(t[0:2]); y = 2000 + y if y < 50 else 1900 + y
+        mo, d, hh, mm, ss = int(t[2:4]), int(t[4:6]), int(t[6:8]), int(t[8:10]), int(t[10:12])
+    else:  # GeneralizedTime
+        y, mo, d, hh, mm, ss = int(t[0:4]), int(t[4:6]), int(t[6:8]), int(t[8:10]), int(t[10:12]), int(t[12:14])
+    return datetime.datetime(y, mo, d, hh, mm, ss, tzinfo=datetime.timezone.utc)
+
+
+def cert_info(pem):
+    try:
+        der = base64.b64decode(''.join(pem.split()))
+        seq = der_kids(der, 0, len(der))[0]
+        tbs = der_kids(der, seq[1], seq[2])[0]
+        kids = der_kids(der, tbs[1], tbs[2])
+        nb = na = None
+        serial = None
+        for tag, s, e in kids:
+            if tag == 0x02 and serial is None:
+                serial = der[s:e].hex().lower().lstrip('0')
+            if tag == 0x30:
+                kk = der_kids(der, s, e)
+                if len(kk) == 2 and kk[0][0] in (0x17, 0x18) and kk[1][0] in (0x17, 0x18):
+                    nb, na = parse_time(der, kk[0]), parse_time(der, kk[1])
+        has_rkp = OID30 in der
+        return {'nb': nb, 'na': na, 'serial': serial, 'rkp': has_rkp}
+    except Exception:
+        return None
+
+
+def cbor_item(b, p):
+    ib = b[p]; p += 1
+    major, ai = ib >> 5, ib & 31
+    val = ai
+    if ai == 24:
+        val = b[p]; p += 1
+    elif ai == 25:
+        val = int.from_bytes(b[p:p + 2], 'big'); p += 2
+    elif ai == 26:
+        val = int.from_bytes(b[p:p + 4], 'big'); p += 4
+    elif ai == 27:
+        val = int.from_bytes(b[p:p + 8], 'big'); p += 8
+    if major == 0: return val, p
+    if major == 1: return -1 - val, p
+    if major == 2: return b[p:p + val], p + val
+    if major == 3: return b[p:p + val].decode('utf-8', 'ignore'), p + val
+    if major == 4:
+        arr = []
+        for _ in range(val):
+            v, p = cbor_item(b, p); arr.append(v)
+        return arr, p
+    if major == 5:
+        o = {}
+        for _ in range(val):
+            k, p = cbor_item(b, p); v, p = cbor_item(b, p); o[str(k)] = v
+        return o, p
+    if major == 6:
+        return cbor_item(b, p)
+    return None, p
+
+
+def rkp_manufacturer(der):
+    i = der.find(OID30)
+    if i < 0:
+        return ''
+    p = i + len(OID30)
+    if p < len(der) and der[p] == 0x01:
+        p += 2 + der[p + 1]
+    if p + 2 > len(der) or der[p] != 0x04:
+        return ''
+    l = der[p + 1]; h = 2
+    if l & 0x80:
+        n = l & 0x7f; l = 0
+        for k in range(n):
+            l = (l << 8) | der[p + 2 + k]
+        h = 2 + n
+    st = p + h; en = st + l
+    if en > len(der):
+        return ''
+    try:
+        o, _ = cbor_item(der, st)
+        if isinstance(o, dict) and '3' in o:
+            return str(o['3'])
+    except Exception:
+        pass
+    return ''
+
+
+def revoked_set():
+    try:
+        j = json.loads(http(STATUS_URL))
+        return {k.lower().lstrip('0') for k in j.get('entries', {}).keys()}
+    except Exception:
+        return set()
+
+
+RE_CERT = re.compile(r'-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----', re.S)
+
+
+def validate(xml, revoked, now, min_valid_days=3):
+    if '<AndroidAttestation' not in xml:
+        return None
+    parts = re.split(r'<Key[ >]', xml)[1:]
+    if not parts:
+        return None
+    manufacturer = ''
+    best_expiry = None
+    valid = False
+    for part in parts:
+        certs = RE_CERT.findall(part)
+        if not certs:
+            continue
+        windows = []
+        ok = True
+        for c in certs:
+            pem = c
+            ci = cert_info(pem)
+            if not ci or not ci['nb'] or not ci['na']:
+                ok = False; break
+            der = base64.b64decode(''.join(pem.split()))
+            if not manufacturer:
+                manufacturer = rkp_manufacturer(der)
+            windows.append(ci)
+        if not ok:
+            continue
+        lo = max(w['nb'] for w in windows)
+        hi = min(w['na'] for w in windows)
+        if not (lo <= now <= hi):
+            continue
+        if any(w['serial'] in revoked for w in windows):
+            continue
+        if (hi - now).days < min_valid_days:
+            continue
+        valid = True
+        if best_expiry is None or hi > best_expiry:
+            best_expiry = hi
+    if not valid:
+        return None
+    return {'manufacturer': manufacturer or 'Unknown', 'expiry': best_expiry}
+
+
+def search_candidates():
+    q = urllib.parse.quote('AndroidAttestation filename:keybox.xml')
+    data = http('https://api.github.com/search/code?q=' + q + '&per_page=50')
+    j = json.loads(data)
+    return [it['url'] for it in j.get('items', [])]
+
+
+def main():
+    now = datetime.datetime.now(datetime.timezone.utc)
+    revoked = revoked_set()
+    best = None
+    try:
+        urls = search_candidates()
+    except Exception as e:
+        print('code search failed:', e)
+        return 0
+    for u in urls:
+        try:
+            xml = http(u, raw=True).decode('utf-8', 'ignore')
+            if len(xml) > 200000:
+                continue
+            info = validate(xml, revoked, now)
+            if not info:
+                continue
+            if best is None or info['expiry'] > best['expiry']:
+                best = {'xml': xml, **info}
+        except Exception:
+            continue
+    if not best:
+        print('no valid keybox found')
+        return 0
+    cur = None
+    if os.path.exists('keybox-auto.xml'):
+        cur = open('keybox-auto.xml', 'r', encoding='utf-8', errors='ignore').read()
+    if cur != best['xml']:
+        open('keybox-auto.xml', 'w', encoding='utf-8').write(best['xml'])
+        print('updated keybox-auto.xml', best['manufacturer'], best['expiry'].date())
+    lines = []
+    if os.path.exists('keyboxes.txt'):
+        for l in open('keyboxes.txt', 'r', encoding='utf-8', errors='ignore').read().splitlines():
+            if '|' in l and not l.startswith('#') and not l.endswith('|keybox-auto.xml'):
+                lines.append(l)
+    lines.append(f"自动 RKP {best['manufacturer']}|keybox-auto.xml")
+    open('keyboxes.txt', 'w', encoding='utf-8').write('# name|path\n' + '\n'.join(lines) + '\n')
+    print('keyboxes.txt updated')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
