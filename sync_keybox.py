@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # GitHub Actions: 自动在 GitHub 上找可用的 RKP keybox.xml，校验后更新本仓库 keybox-auto.xml + keyboxes.txt
-import os, re, json, base64, urllib.request, urllib.parse, datetime, sys, hashlib, glob
+import os, re, json, base64, urllib.request, urllib.parse, datetime, sys, hashlib, glob, subprocess
 
 TOKEN = os.environ.get('GH_TOKEN', '')
 UA = 'xm-keys-auto'
@@ -225,24 +225,31 @@ def main():
             continue
         seen_mfr.add(m); chosen.append(v)
     chosen = chosen[:5]
-    for fn in glob.glob('keybox-auto*.xml'):
-        os.remove(fn)
     lines = []
     if os.path.exists('keyboxes.txt'):
         for l in open('keyboxes.txt', 'r', encoding='utf-8', errors='ignore').read().splitlines():
             if '|' in l and not l.startswith('#') and '|keybox-auto' not in l:
                 lines.append(l)
-    for i, v in enumerate(chosen, 1):
-        fn = 'keybox-auto-%d.xml' % i
-        open(fn, 'w', encoding='utf-8').write(v['xml'])
-        lines.append('自动 RKP %s %d|%s' % (v['manufacturer'], i, fn))
-        print('kept', fn, v['manufacturer'], v['expiry'].date())
-    if not chosen:
+    if chosen:
+        for fn in glob.glob('keybox-auto*.xml'):
+            os.remove(fn)
+        for k, v in enumerate(chosen, 1):
+            fn = 'keybox-auto.xml' if k == 1 else 'keybox-auto-%d.xml' % k
+            open(fn, 'w', encoding='utf-8').write(v['xml'])
+            lines.append('自动 RKP %s %d|%s' % (v['manufacturer'], k, fn))
+            print('kept', fn, v['manufacturer'], v['expiry'].date())
+    else:
         print('no valid RKP keybox found')
     open('keyboxes.txt', 'w', encoding='utf-8').write('# name|path\n' + '\n'.join(lines) + '\n')
     print('keyboxes.txt updated')
+    subprocess.run(['git', 'add', '-A'])
+    d = subprocess.run(['git', 'diff', '--cached', '--quiet'])
+    if d.returncode != 0:
+        subprocess.run(['git', '-c', 'user.name=github-actions[bot]',
+                        '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
+                        'commit', '-m', 'auto: sync keybox'])
+        subprocess.run(['git', 'push'])
     return 0
-
 
 if __name__ == '__main__':
     sys.exit(main())
