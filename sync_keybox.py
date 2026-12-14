@@ -176,7 +176,7 @@ def validate(xml, revoked, now, min_valid_days=3):
 
 
 def search_candidates():
-    qs = ['AndroidAttestation filename:keybox.xml']
+    qs = ['AndroidAttestation path:keybox.xml']
     urls = []; seen = set()
     for q in qs:
         j = None
