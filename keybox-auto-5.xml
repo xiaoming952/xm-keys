@@ -2,32 +2,32 @@
 <!-- fetched from https://keybox.kowx712.cc -->
 <AndroidAttestation>
     <NumberOfKeyboxes>1</NumberOfKeyboxes>
-    <Keybox DeviceID="74a005e198911d4c36724f7dbb68a9bf">
+    <Keybox DeviceID="ABUFRID | @FALCON_KERNEL">
         <Key algorithm="ecdsa">
             <PrivateKey format="pem">
                 -----BEGIN EC PRIVATE KEY-----
-                MHcCAQEEINBnU7zjAqInceEHkvBVohr87mO4uhc/B+ktyJbsA4AcoAoGCCqGSM49
-                AwEHoUQDQgAEx2PIqkDwknUPR5Ajb/ZusAyeCY+VQrphV2FqRIW5hxwPdpyPyC98
-                gSBjMm7YQerC5ND9aSML3H3FkK009qWuzA==
+                MHcCAQEEIIuvgxxGcucP+0c9oUa4/mzd8vOcdMIXixV4Mk+oOQvkoAoGCCqGSM49
+                AwEHoUQDQgAEepEgD64WA3E9hlgtcxncf71qvxwZDnJ+pE1IbZfkeJd+SSCL0B5/
+                GmmeBf0ThsCwrtiRdZmcsT21kLHj8v4nhQ==
                 -----END EC PRIVATE KEY-----
             </PrivateKey>
             <CertificateChain>
                 <NumberOfCertificates>4</NumberOfCertificates>
                 <Certificate format="pem">
                     -----BEGIN CERTIFICATE-----
-                    MIICQzCCAeqgAwIBAgIQdKAF4ZiRHUw2ck99u2ipvzAKBggqhkjOPQQDAjApMRMw
+                    MIICQzCCAeqgAwIBAgIQeQQxx+jYVqIpMZOnKE+eWjAKBggqhkjOPQQDAjApMRMw
                     EQYDVQQKEwpHb29nbGUgTExDMRIwEAYDVQQDEwlEcm9pZCBDQTMwHhcNMjYxMjA4
-                    MDQyNDA4WhcNMjYxMjIwMDYxNzM4WjA5MQwwCgYDVQQKEwNURUUxKTAnBgNVBAMT
-                    IDc0YTAwNWUxOTg5MTFkNGMzNjcyNGY3ZGJiNjhhOWJmMFkwEwYHKoZIzj0CAQYI
-                    KoZIzj0DAQcDQgAEx2PIqkDwknUPR5Ajb/ZusAyeCY+VQrphV2FqRIW5hxwPdpyP
-                    yC98gSBjMm7YQerC5ND9aSML3H3FkK009qWuzKOB4zCB4DAdBgNVHQ4EFgQU5Jc1
-                    JobHyLP/2jXQiOgI3eI5YR4wHwYDVR0jBBgwFoAUlN0TYQbazfaboRhqewYO7GPG
+                    MDQxMDA1WhcNMjYxMjIxMTg0NTQzWjA5MQwwCgYDVQQKEwNURUUxKTAnBgNVBAMT
+                    IDc5MDQzMWM3ZThkODU2YTIyOTMxOTNhNzI4NGY5ZTVhMFkwEwYHKoZIzj0CAQYI
+                    KoZIzj0DAQcDQgAEepEgD64WA3E9hlgtcxncf71qvxwZDnJ+pE1IbZfkeJd+SSCL
+                    0B5/GmmeBf0ThsCwrtiRdZmcsT21kLHj8v4nhaOB4zCB4DAdBgNVHQ4EFgQUNSnr
+                    XoOmr+6fy0HULVJEuvJ7Of8wHwYDVR0jBBgwFoAUlN0TYQbazfaboRhqewYO7GPG
                     k+AwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAgQwfQYKKwYBBAHWeQIB
-                    HgRvpQEEA2ZYaWFvbWkFowFoQVBQUk9WRUQCeEA3OWEyZDVmMjY0NGQ0N2UyNTli
+                    HgRvpQECA2ZYaWFvbWkFowFoQVBQUk9WRUQCeEA3OWEyZDVmMjY0NGQ0N2UyNTli
                     Y2NhMmNlZGRmYWY5M2FlMTJlMmU0MGQ1NDBlNjVlYWJjYTliNjU1NTUwNTg2BmVQ
-                    SE9ORQcaATUo7Qhmb3JhbmdlMAoGCCqGSM49BAMCA0cAMEQCIHo0p0aaEDGbMNGO
-                    gga+BS1UIPD9l/WAJKjyDoazqcqaAiBmoy8Mr9J1eFSqUFy0kijndmttCcVviXHW
-                    1qxZ/udaQA==
+                    SE9ORQcaATUo7Qhmb3JhbmdlMAoGCCqGSM49BAMCA0cAMEQCICSk/uFU0deFgcuH
+                    3p74jO93WQiUMUF72ha6SQfw99+SAiBhbyIGrpIHTcLKXB6MSN5iySMI8f3XwA0Y
+                    CQUL8isvaw==
                     -----END CERTIFICATE-----
                 </Certificate>
                 <Certificate format="pem">
@@ -50,7 +50,6 @@
                     6Rs6JpfchHESxDUY8lCFTs+bW1trefwSp95xh/FXMniDzSt7Gw==
                     -----END CERTIFICATE-----
                 </Certificate>
-                ZXZva2Vycg
                 <Certificate format="pem">
                     -----BEGIN CERTIFICATE-----
                     MIICZDCCAeugAwIBAgIRAPLC/gLfzdARgeSj5rNpoowwCgYIKoZIzj0EAwMwUjEc
