@@ -1,6 +1,6 @@
 # name|path|manufacturer|expiry
 自动 RKP nubia 1|keybox-auto.xml|nubia|2026-12-30T06:55:29Z
-自动 RKP realme 2|keybox-auto-2.xml|realme|2026-12-27T07:54:08Z
-自动 RKP Xiaomi 3|keybox-auto-3.xml|Xiaomi|2026-12-27T06:38:31Z
-自动 RKP OnePlus 4|keybox-auto-4.xml|OnePlus|2026-12-26T08:19:10Z
-自动 RKP OnePlus 5|keybox-auto-5.xml|OnePlus|2026-12-26T00:28:28Z
+自动 RKP OnePlus 2|keybox-auto-2.xml|OnePlus|2026-12-29T01:45:01Z
+自动 RKP realme 3|keybox-auto-3.xml|realme|2026-12-27T07:54:08Z
+自动 RKP Xiaomi 4|keybox-auto-4.xml|Xiaomi|2026-12-27T06:38:31Z
+自动 RKP OnePlus 5|keybox-auto-5.xml|OnePlus|2026-12-27T21:33:31Z
