@@ -244,11 +244,18 @@ def k1026_xmls():
     host = 'https://hq1026.top'
     cn = '傻逼，都说了没有后门你还不信。'.encode('utf-8').decode('latin-1')
     hdr = {'User-Agent': 'ts32/4.0.7', 'X-Ts32-Token': '21ae6e8330fc0d28825fda54625b0f8e', 'X-1026': cn}
-    try:
-        raw = urllib.request.urlopen(urllib.request.Request(host + '/cobalt/v1/keyboxes', headers=hdr), timeout=30).read()
-        text = raw.decode('utf-8', 'ignore')
-    except Exception as e:
-        print('1026 list err', e); return out
+    text = None
+    for attempt in range(3):
+        try:
+            raw = urllib.request.urlopen(urllib.request.Request(host + '/cobalt/v1/keyboxes', headers=hdr), timeout=30).read()
+            text = raw.decode('utf-8', 'ignore')
+            break
+        except Exception as e:
+            print('1026 list err', e)
+            if attempt < 2:
+                time.sleep(3)
+    if text is None:
+        return out
     for line in text.splitlines():
         parts = line.split('|')
         if len(parts) < 4 or not parts[0].isdigit():
@@ -265,7 +272,14 @@ def main():
     now = datetime.datetime.now(datetime.timezone.utc)
     revoked = revoked_set()
     found = {}
-    candidates = release_xmls() + mirror_xmls() + k1026_xmls()
+    # 保底：仓库里已有的 keybox 也参与候选，避免某个源临时挂掉时列表缩水（如 1026 返回 522 那次）
+    existing = []
+    for fn in sorted(glob.glob('keybox-auto*.xml')):
+        try:
+            existing.append(('existing ' + fn, open(fn, encoding='utf-8').read()))
+        except Exception:
+            pass
+    candidates = release_xmls() + mirror_xmls() + k1026_xmls() + existing
     for name, xml in candidates:
         if len(xml) > 200000:
             continue
