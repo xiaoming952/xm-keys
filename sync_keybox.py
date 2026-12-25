@@ -260,11 +260,18 @@ def k1026_xmls():
         parts = line.split('|')
         if len(parts) < 4 or not parts[0].isdigit():
             continue
-        try:
-            xml = urllib.request.urlopen(urllib.request.Request(parts[2], headers=hdr), timeout=30).read().decode('utf-8', 'ignore')
-            out.append(('1026 ' + parts[1], xml))
-        except Exception:
+        xml = None
+        for attempt in range(3):
+            try:
+                xml = urllib.request.urlopen(urllib.request.Request(parts[2], headers=hdr), timeout=30).read().decode('utf-8', 'ignore')
+                break
+            except Exception as e:
+                print('1026 dl err', parts[1], e)
+                if attempt < 2:
+                    time.sleep(3)
+        if xml is None:
             continue
+        out.append(('1026 ' + parts[1], xml))
     return out
 
 
@@ -302,11 +309,11 @@ def main():
             continue
         seen_mfr.add(m); chosen.append(v)
     for v in vals:
-        if len(chosen) >= 5:
+        if len(chosen) >= 10:
             break
         if v not in chosen:
             chosen.append(v)
-    chosen = chosen[:5]
+    chosen = chosen[:10]
     lines = []
     if chosen:
         for fn in glob.glob('keybox-auto*.xml'):
