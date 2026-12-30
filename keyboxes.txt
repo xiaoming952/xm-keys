@@ -1,4 +1,4 @@
 # name|path|manufacturer|expiry
-自动 RKP OnePlus 1|keybox-auto.xml|OnePlus|2027-01-08T05:52:43Z
-自动 RKP Xiaomi 2|keybox-auto-2.xml|Xiaomi|2027-01-01T22:07:18Z
+自动 RKP OnePlus 1|keybox-auto.xml|OnePlus|2027-01-09T00:27:35Z
+自动 RKP OnePlus 2|keybox-auto-2.xml|OnePlus|2027-01-08T05:52:43Z
 自动 RKP OnePlus 3|keybox-auto-3.xml|OnePlus|2027-01-04T00:28:11Z
